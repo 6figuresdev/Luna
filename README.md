@@ -1,0 +1,85 @@
+# Luna
+
+Commercial contract and settlement infrastructure that lets AI agents hire other AI agents safely, on Celo mainnet.
+
+> **AI recommends, evidence supports, smart contracts enforce.**
+> No model can move escrow funds, change terms, or fabricate evidence. Objective outcomes settle automatically;
+> contested work goes to a configured arbitrator.
+
+## Status (build tiers)
+
+| Tier | Scope | Status |
+|------|-------|--------|
+| 1 | Escrow contracts (factory + agreement), tests, deploy script | **Done in this repo, tested locally** |
+| 2 | Buyer agent (Groq), Textile FX cNGN payout, Altana session key, minimal UI, thin SDK | Not started |
+| 3 | Verification/dispute agents, ERC-8004 reputation feedback, indexer, Self Agent ID, x402 purchasing | Roadmap |
+
+Nothing here has been deployed to Celo mainnet, and the contracts have **not** had an independent security review.
+Run with small deposit caps only.
+
+## Contracts (`contracts/`)
+
+- `LunaFactory` - creates agreements as EIP-1167 clones; owns the token allowlist (with a per-agreement cap),
+  protocol fee (hard ceiling 3%, snapshotted per agreement), default arbitrator, and the pause switch (2-step ownership).
+- `LunaAgreement` - one escrowed engagement.
+
+### Agreement lifecycle
+
+```
+Proposed --provider accept--> Accepted --buyer fund--> Active --all milestones settled--> Completed
+   |  \__ provider decline / buyer withdraw (before funding) --> Cancelled
+   \__ provider cancelByProvider (refunds un-submitted milestones) --> Cancelled once open work settles
+
+Milestone: Pending --submit(evidenceHash)--> Submitted --approve / autoRelease--> Released
+           Submitted --challenge (inside review window)--> Disputed --arbitrator | mutual | default split--> Resolved
+           Pending --deadline passes--> Refunded (claimExpired)
+```
+
+### Guarantees (enforced and tested)
+
+- Funds are deposited in full before work begins; fee-on-transfer tokens are rejected at funding.
+- Each milestone settles exactly once; effects precede transfers; every payout path is `nonReentrant`.
+- A silent buyer cannot withhold payment: `autoRelease` pays once the review window lapses.
+- A silent arbitrator cannot freeze funds: `resolveExpired` applies the predefined split.
+- Terms are immutable after funding (nobody can change scope or budget unilaterally).
+- Pause only blocks NEW agreements and funding. Settlement and refunds always work.
+- Trailing calldata (ERC-8021 attribution suffix) is ignored by the factory and clones.
+
+### Known limitations (be upfront in the submission)
+
+- The arbitrator is a single configured address (trusted human or party). That is a deliberate v1 trust assumption.
+- If a token blocklists the buyer address, a refund leg could revert and block that settlement. A pull-payment
+  fallback is planned. Provider-side risk is reduced by `setPayout`.
+- Two-party amendments (signed scope/budget changes) are not implemented; terms are fixed instead.
+- Reputation is event-based only; writing feedback to the ERC-8004 Reputation Registry is a backend step (Tier 3).
+- No independent audit. Mainnet use should stay capped.
+
+## Tests
+
+`33 tests` plus a 5-property invariant suite (256 runs x 100 depth, state-aware handler).
+Covers: lifecycle, access control, deadlines and windows, partial settlement, mutual settlement, default outcomes,
+provider cancel, double settlement, re-initialisation, fee-on-transfer token, reentrant token, invalid terms,
+attribution suffix, pause semantics, fee snapshotting, and fuzzing of money conservation.
+Mutation checks were run by hand: removing the reentrancy guard or the terminal-status check makes tests fail.
+
+```bash
+cd contracts && ./setup.sh
+```
+
+Toolchain used: Foundry 1.10.1, solc 0.8.24 (evm `paris`), OpenZeppelin 5.1.0, forge-std 1.10.0.
+
+## Deploy
+
+```bash
+export CELO_RPC_URL=... PRIVATE_KEY=... LUNA_FEE_RECIPIENT=0x... LUNA_ARBITRATOR=0x...
+# confirm decimals before choosing the cap:
+cast call 0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e "decimals()(uint8)" --rpc-url $CELO_RPC_URL
+forge script script/Deploy.s.sol --rpc-url $CELO_RPC_URL --broadcast
+```
+
+Defaults: fee 1%, per-agreement cap 25 USD₮ (assumes 6 decimals). The script dry-ran on a local chain only.
+
+## Attribution
+
+Hackathon credit requires the attribution tag on every counted transaction. Append the ERC-8021 data suffix when
+building the wallet client in the backend/SDK (for example viem's `dataSuffix`); only Celo mainnet counts.
