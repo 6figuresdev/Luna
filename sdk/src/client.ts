@@ -8,10 +8,8 @@ import {
   type Abi,
   type Account,
   type Address,
-  type Chain,
   type Hex,
   type PublicClient,
-  type Transport,
   type TransactionReceipt,
   type WalletClient,
 } from "viem";
@@ -20,9 +18,14 @@ import { erc20Abi, lunaAgreementAbi, lunaFactoryAbi } from "./abi.js";
 export const AGREEMENT_STATUS = ["None", "Proposed", "Accepted", "Active", "Completed", "Cancelled"] as const;
 export const MILESTONE_STATUS = ["Pending", "Submitted", "Released", "Disputed", "Refunded", "Resolved"] as const;
 
+// Chains with custom formatters (such as Celo) produce client types that are not assignable to the plain
+// PublicClient/WalletClient generics, so the config accepts any chain.
+type AnyPublicClient = PublicClient<any, any, any, any>;
+type AnyWalletClient = WalletClient<any, any, Account>;
+
 export interface LunaConfig {
-  publicClient: PublicClient;
-  walletClient: WalletClient<Transport, Chain, Account>;
+  publicClient: AnyPublicClient;
+  walletClient: AnyWalletClient;
   /** Deployed LunaFactory address. */
   factory: Address;
   /**
@@ -99,8 +102,8 @@ export function hashBytes(content: Uint8Array | string): Hex {
 }
 
 export class LunaClient {
-  readonly publicClient: PublicClient;
-  readonly walletClient: WalletClient<Transport, Chain, Account>;
+  readonly publicClient: AnyPublicClient;
+  readonly walletClient: AnyWalletClient;
   readonly factory: Address;
   readonly attributionCode: string;
   private readonly suffix: Hex;

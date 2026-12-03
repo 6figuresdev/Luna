@@ -1,0 +1,11 @@
+{
+  "chainId": 42220,
+  "factory": "0x9a47dd7c340d7b480cc8fef30f238807849c39f9",
+  "implementation": "0xdF8aaE0b69fF1610BdD5a9B63a4C96E9eF188e96",
+  "token": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+  "maxTotal": "25000000",
+  "arbitrator": "0x1FC44276A88DF7B9C129A349C8aaF7Ad3E5832DE",
+  "feeRecipient": "0x97DC9d82182942006eF5E9870756378EDBF75505",
+  "feeBps": 100,
+  "deployer": "0x97DC9d82182942006eF5E9870756378EDBF75505"
+}

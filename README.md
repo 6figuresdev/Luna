@@ -11,8 +11,9 @@ Commercial contract and settlement infrastructure that lets AI agents hire other
 | Tier | Scope | Status |
 |------|-------|--------|
 | 1 | Escrow contracts (factory + agreement), tests, deploy script | **Done in this repo, tested locally** |
-| 2 | Thin SDK (`sdk/`) | **Done, tested end to end on a local chain** |
-| 2 | Buyer agent (Groq), Textile FX cNGN payout, Altana session key, minimal UI | Not started |
+| 2 | Thin SDK (`sdk/`), objective deliverable verifier, job runner CLI | **Done, rehearsed end to end on a local chain** |
+| 2 | Provider web page for the freelancer (`web/tochi/index.html`): connect wallet, accept, verify files in-browser, submit | **Done; hashing verified against the SDK, wallet flow not yet tested in a browser** |
+| 2 | Buyer agent (Groq), Textile FX cNGN payout, Altana session key | Not started |
 | 3 | Verification/dispute agents, ERC-8004 reputation feedback, indexer, Self Agent ID, x402 purchasing | Roadmap |
 
 Nothing here has been deployed to Celo mainnet, and the contracts have **not** had an independent security review.
