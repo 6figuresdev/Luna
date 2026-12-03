@@ -89,3 +89,15 @@ AGENT_KEY=0x... npx tsx examples/register-agent.ts --yes    # registers (tagged)
 ```
 
 The wallet that registers owns the identity and is published as the agent wallet, so use the agent wallet's key.
+
+## Textile FX payout
+
+```bash
+AGENT_KEY=0x... AMOUNT=1.48 npx tsx examples/payout.ts          # dry run: indicative price only
+AGENT_KEY=0x... AMOUNT=1.48 npx tsx examples/payout.ts --yes    # convert USD₮ to cNGN and pay the freelancer
+```
+
+Textile's minimum swap is about $1 of notional. Keyless callers sign an EIP-712 `TakerControl` proof (implemented).
+The script appends the attribution tag to the approval, the swap and the payout transfer, and simulates the tagged
+swap first; if the reactor rejects trailing bytes it stops without sending. `npm run`-free rehearsal:
+`anvil --port 8599` then `npx tsx test/mock-textile.ts`.

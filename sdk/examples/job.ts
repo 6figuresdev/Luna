@@ -7,6 +7,7 @@
  *
  * Env:  LUNA_FACTORY, ARBITRATOR            (required for create)
  *       TOKEN (default: USD₮ on Celo), TOCHI (default: Tochi's wallet), AMOUNT_0, AMOUNT_1 (default "5" each)
+ *       PAYOUT (optional: where proceeds go; set to the agent wallet so it can convert to cNGN via Textile, see payout.ts)
  *       LUNA_TAG (default: celo_2257a4ae2723), CELO_RPC_URL, CHAIN=local for anvil, JOB_FILE (default job.json)
  *       Role keys: BUYER_KEY (agent wallet), TOCHI_KEY, ARB_KEY - only the key for the role you are running.
  */
@@ -56,10 +57,10 @@ async function main() {
       const tochi = env("TOCHI", TOCHI_DEFAULT) as Address;
       const arbitrator = need("ARBITRATOR") as Address;
       const now = Math.floor(Date.now() / 1000);
-      console.log(`token decimals=${decimals}  total=${formatUnits(a0 + a1, decimals)}  provider=${tochi}  arbitrator=${arbitrator}`);
+      console.log(`token decimals=${decimals}  total=${formatUnits(a0 + a1, decimals)}  provider=${tochi}  payout=${env("PAYOUT") ?? tochi}  arbitrator=${arbitrator}`);
       sendGuard("create agreement (2 milestones)");
       const r = await luna.createAgreement({
-        provider: tochi, token, arbitrator,
+        provider: tochi, token, arbitrator, payout: env("PAYOUT") as Address | undefined,
         acceptancePeriod: 24 * 3600, arbitrationPeriod: 3 * 24 * 3600, disputeDefaultProviderBps: 5000,
         termsDocument: { project: "Luna brand kit", provider: "Tochi", buyer: luna.account, version: 1 },
         milestones: [

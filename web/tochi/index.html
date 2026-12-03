@@ -144,6 +144,7 @@ const ABI = [
   "function token() view returns (address)",
   "function totalAmount() view returns (uint128)",
   "function cancelledByProvider() view returns (bool)",
+  "function payout() view returns (address)",
   "function milestones() view returns (tuple(uint128 amount,uint64 deadline,bytes32 criteriaHash,bytes32 evidenceHash,uint64 submittedAt,uint64 disputedAt,uint8 status)[])",
   "function accept()",
   "function submit(uint256 index, bytes32 evidenceHash, string evidenceURI)"
@@ -186,10 +187,10 @@ async function load() {
     ag = new ethers.Contract(a, ABI, provider);
     iface = new ethers.Interface(ABI);
     msg("Loading job…");
-    const [status, prov, token, total, ms] = await Promise.all([ag.status(), ag.provider(), ag.token(), ag.totalAmount(), ag.milestones()]);
+    const [status, prov, token, total, ms, payout] = await Promise.all([ag.status(), ag.provider(), ag.token(), ag.totalAmount(), ag.milestones(), ag.payout()]);
     const t = new ethers.Contract(token, ERC20, provider);
     const [dec, sym] = await Promise.all([t.decimals(), t.symbol()]);
-    info = { status: Number(status), prov, dec: Number(dec), sym, total, ms };
+    info = { status: Number(status), prov, dec: Number(dec), sym, total, ms, payout };
     render();
     msg("");
   } catch (e) { msg("Could not load this job. Check the address and that your wallet is on Celo. " + (e.shortMessage || ""), "bad"); }
@@ -201,6 +202,9 @@ function render() {
   $("summary").innerHTML =
     '<div class="row"><h2>Luna brand kit</h2><span class="pill">' + AG[info.status] + "</span></div>" +
     "<div>Total: <b>" + ethers.formatUnits(info.total, info.dec) + " " + esc(info.sym) + "</b></div>" +
+    (info.payout.toLowerCase() === info.prov.toLowerCase()
+      ? '<div class="sub" style="margin:4px 0 0">Payments go straight to your wallet.</div>'
+      : '<div class="sub" style="margin:4px 0 0">Payments go to ' + short(info.payout) + ' (the Luna agent), which converts them to cNGN and sends them to your wallet.</div>') +
     '<div class="mono">' + ag.target + "</div>" +
     (isMe ? '<div class="ok" style="margin-top:6px">You are the provider for this job.</div>'
           : '<div class="bad" style="margin-top:6px">This job is for ' + short(info.prov) + ". Connect that wallet to act on it.</div>");
