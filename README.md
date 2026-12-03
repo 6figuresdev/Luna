@@ -10,14 +10,26 @@ Commercial contract and settlement infrastructure that lets AI agents hire other
 
 | Tier | Scope | Status |
 |------|-------|--------|
-| 1 | Escrow contracts (factory + agreement), tests, deploy script | **Done in this repo, tested locally** |
+| 1 | Escrow contracts (factory + agreement), tests, deploy script | **Deployed to Celo mainnet; 34 tests pass** |
 | 2 | Thin SDK (`sdk/`), objective deliverable verifier, job runner CLI | **Done, rehearsed end to end on a local chain** |
 | 2 | Provider web page for the freelancer (`web/tochi/index.html`): connect wallet, accept, verify files in-browser, submit | **Done; hashing verified against the SDK, wallet flow not yet tested in a browser** |
 | 2 | Buyer agent (Groq), Textile FX cNGN payout, Altana session key | Not started |
 | 3 | Verification/dispute agents, ERC-8004 reputation feedback, indexer, Self Agent ID, x402 purchasing | Roadmap |
 
-Nothing here has been deployed to Celo mainnet, and the contracts have **not** had an independent security review.
+The factory is deployed on Celo mainnet (below). The contracts have **not** had an independent security review.
 Run with small deposit caps only.
+
+## Deployments (Celo mainnet, chain 42220)
+
+| | Address / tx |
+|---|---|
+| LunaFactory | `0x9a47dd7c340d7b480cc8fef30f238807849c39f9` (deploy tx `0x9b285014d8920edd5c024d66a21a378b005ea5c0f3ebf6a4bf114c3e4892a95a`) |
+| LunaAgreement implementation | `0xdF8aaE0b69fF1610BdD5a9B63a4C96E9eF188e96` |
+| Allowlisted token | USD₮ `0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e`, cap 25 USD₮ per agreement (tx `0xbc91d320f284427e251c92b9cb2c445b0c3ede9d8ce223d0f3f4b71c53afee40`) |
+| Fee | 1%, paid to the agent wallet |
+| Agent wallet | `0x97DC9d82182942006eF5E9870756378EDBF75505` |
+| Arbitrator (v1, trusted human) | `0x1FC44276A88DF7B9C129A349C8aaF7Ad3E5832DE` |
+| Attribution tag | `celo_2257a4ae2723` (appended to every transaction sent through the SDK and scripts) |
 
 ## Contracts (`contracts/`)
 

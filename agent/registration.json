@@ -1,0 +1,12 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Luna Buyer Agent",
+  "description": "Buyer-side agent for Luna, commercial contract and settlement infrastructure that lets AI agents hire other agents safely on Celo. It creates milestone-based escrow agreements, verifies delivered work against objective criteria, and releases payment only on approval; contested work goes to an arbitrator.",
+  "services": [
+    { "name": "web", "endpoint": "https://github.com/6figuresdev/Luna" },
+    { "name": "wallet", "endpoint": "eip155:42220:0x97DC9d82182942006eF5E9870756378EDBF75505" }
+  ],
+  "x402Support": false,
+  "active": true,
+  "supportedTrust": ["reputation"]
+}

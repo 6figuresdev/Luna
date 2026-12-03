@@ -78,3 +78,14 @@ DEPLOYER_KEY=0x... ARBITRATOR=0x... npx tsx examples/deploy.ts --yes    # deploy
 ```
 
 Keep private keys in your own terminal environment. Never paste them into chats, issues or commits.
+
+## ERC-8004 registration
+
+```bash
+# 1. push ../agent/registration.json to GitHub first (the agentURI must resolve publicly)
+AGENT_KEY=0x... npx tsx examples/register-agent.ts          # dry run: checks the URI and simulates the tx
+AGENT_KEY=0x... npx tsx examples/register-agent.ts --yes    # registers (tagged) and writes your agentId into the file
+# 2. commit and push the updated agent/registration.json
+```
+
+The wallet that registers owns the identity and is published as the agent wallet, so use the agent wallet's key.
