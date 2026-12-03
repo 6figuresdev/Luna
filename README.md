@@ -11,7 +11,8 @@ Commercial contract and settlement infrastructure that lets AI agents hire other
 | Tier | Scope | Status |
 |------|-------|--------|
 | 1 | Escrow contracts (factory + agreement), tests, deploy script | **Done in this repo, tested locally** |
-| 2 | Buyer agent (Groq), Textile FX cNGN payout, Altana session key, minimal UI, thin SDK | Not started |
+| 2 | Thin SDK (`sdk/`) | **Done, tested end to end on a local chain** |
+| 2 | Buyer agent (Groq), Textile FX cNGN payout, Altana session key, minimal UI | Not started |
 | 3 | Verification/dispute agents, ERC-8004 reputation feedback, indexer, Self Agent ID, x402 purchasing | Roadmap |
 
 Nothing here has been deployed to Celo mainnet, and the contracts have **not** had an independent security review.
