@@ -3,10 +3,24 @@
   "name": "Luna Buyer Agent",
   "description": "Buyer-side agent for Luna, commercial contract and settlement infrastructure that lets AI agents hire other agents safely on Celo. It creates milestone-based escrow agreements, verifies delivered work against objective criteria, and releases payment only on approval; contested work goes to an arbitrator.",
   "services": [
-    { "name": "web", "endpoint": "https://github.com/6figuresdev/Luna" },
-    { "name": "wallet", "endpoint": "eip155:42220:0x97DC9d82182942006eF5E9870756378EDBF75505" }
+    {
+      "name": "web",
+      "endpoint": "https://github.com/6figuresdev/Luna"
+    },
+    {
+      "name": "wallet",
+      "endpoint": "eip155:42220:0x97DC9d82182942006eF5E9870756378EDBF75505"
+    }
   ],
   "x402Support": false,
   "active": true,
-  "supportedTrust": ["reputation"]
+  "supportedTrust": [
+    "reputation"
+  ],
+  "registrations": [
+    {
+      "agentId": 10231,
+      "agentRegistry": "eip155:42220:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
+    }
+  ]
 }
