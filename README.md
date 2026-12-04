@@ -108,3 +108,9 @@ building the wallet client in the backend/SDK (for example viem's `dataSuffix`);
 provider page. Both need a browser wallet on Celo, append the attribution tag to every transaction they send, and
 check delivered files in the browser with the same logic as `sdk/src/verify.ts` (hashes verified to match).
 Deploy with `cd web && vercel --prod`, or open the files directly.
+
+## Deploy the front end (Vercel)
+
+It is a static site with no build step. In Vercel: Add New, Project, import this repo, set **Root Directory** to `web`,
+Framework Preset **Other**, leave the build command empty, Deploy. Every push to `main` redeploys.
+Pages: `/hub/` (Luna Hub) and `/tochi/` (provider page). Outside Claude the agent runs in rule-based mode.

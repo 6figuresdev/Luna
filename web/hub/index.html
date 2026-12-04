@@ -230,7 +230,7 @@ const USDT = "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e";
 const MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M22 3.5A13 13 0 1 0 28.5 22 10.5 10.5 0 0 1 22 3.5z"/></svg>';
 const IMPL = "0xdF8aaE0b69fF1610BdD5a9B63a4C96E9eF188e96", ARBITER = "0x1FC44276A88DF7B9C129A349C8aaF7Ad3E5832DE";
 const AGENT = { wallet: "0x97DC9d82182942006eF5E9870756378EDBF75505", id: 10231, registry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" };
-const PROVIDER_PAGE = "https://claude.ai/artifact/8MsetVDsSQSsf3Zw2vjJyp";
+const PROVIDER_PAGE = location.pathname.includes("/hub/") ? new URL("../tochi/", location.href).href : "https://claude.ai/artifact/8MsetVDsSQSsf3Zw2vjJyp";
 const CAP = 25, DEC = 6;
 const CONTACTS = { tochi: "0x3e48eF58d8175E4ba2089A45E14c1Cdc8f98085c" };
 const TEMPLATES = { logoPack: CRITERIA[0], demoCards: CRITERIA[1] };
