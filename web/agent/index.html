@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Luna Agent · hire anyone, safely</title>
+<style>
+:root{--bg:#f6f5fb;--card:#fff;--ink:#17152b;--mute:#6b6880;--line:#e3e1ee;--brand:#4b3bbf;--brandink:#fff;--ok:#157347;--bad:#b42318;--warn:#8a5a00;--bub:#ece9fb;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12111c;--card:#1b1a2b;--ink:#efeefa;--mute:#a09db8;--line:#2d2b44;--brand:#8b7dff;--brandink:#12111c;--ok:#4cc38a;--bad:#ff8a80;--warn:#f5c26b;--bub:#26234a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12111c;--card:#1b1a2b;--ink:#efeefa;--mute:#a09db8;--line:#2d2b44;--brand:#8b7dff;--brandink:#12111c;--ok:#4cc38a;--bad:#ff8a80;--warn:#f5c26b;--bub:#26234a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:18px 14px 60px}
+.hero{display:flex;align-items:center;gap:12px;margin:6px 0 4px}.moon{font-size:34px}
+h1{font-size:22px;margin:0}.sub{color:var(--mute);margin:0 0 14px;font-size:14px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-right:6px}.dot.on{background:var(--ok)}
+button{font:inherit;font-weight:600;background:var(--brand);color:var(--brandink);border:0;border-radius:10px;padding:10px 15px;cursor:pointer;min-height:42px}
+button:disabled{opacity:.45;cursor:not-allowed}button.ghost{background:transparent;color:var(--brand);border:1px solid var(--line)}
+.chip{font-size:13px;font-weight:500;min-height:0;padding:6px 11px;border-radius:99px}
+#thread{display:flex;flex-direction:column;gap:10px;margin:8px 0 12px}
+.m{max-width:92%;padding:10px 13px;border-radius:14px;font-size:15px;white-space:pre-wrap;word-wrap:break-word}
+.m.u{align-self:flex-end;background:var(--brand);color:var(--brandink);border-bottom-right-radius:4px}
+.m.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.who{font-size:11px;font-weight:700;color:var(--mute);margin:0 0 2px;text-transform:uppercase;letter-spacing:.04em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+ul{margin:6px 0;padding-left:18px}li{margin:2px 0;font-size:14px}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;color:var(--mute)}
+.ask{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:8px 0 4px}
+textarea{flex:1;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;resize:none;min-height:46px}
+a{color:var(--brand)}label{font-size:14px;display:flex;gap:8px;align-items:flex-start;margin:8px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+</style>
+</head>
+<body>
+<main>
+  <div class="hero"><span class="moon">🌙</span><div><h1>Luna Agent</h1><p class="sub" style="margin:0">Tell me who to hire and for what. I draft the contract, check it, and you approve one transaction.</p></div></div>
+  <div class="bar"><span><span class="dot" id="dot"></span><span id="mode">Starting…</span></span><span><button class="ghost" id="connect">Connect wallet</button> <span id="who" class="mono"></span></span></div>
+  <div id="thread"></div>
+  <div class="chips" id="chips"></div>
+  <div class="ask"><textarea id="q" rows="2" placeholder="e.g. Hire Tochi to design a logo pack and 3 demo cards for 1.5 USD₮, due in 3 days"></textarea><button id="send">Send</button></div>
+  <p class="sub" style="margin-top:14px">The model only proposes. Code validates every field against hard limits, and the contract enforces payment: no AI can move funds or change terms. <a href="https://github.com/6figuresdev/Luna" target="_blank" rel="noopener">Source</a></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+const FACTORY = "0x9a47dd7c340d7b480cc8fef30f238807849c39f9";
+const USDT = "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e";
+const SUFFIX = "0x63656c6f5f323235376134616532373233110080218021802180218021802180218021"; // tag celo_2257a4ae2723
+const CAP = 25, DEC = 6;
+const CONTACTS = { tochi: "0x3e48eF58d8175E4ba2089A45E14c1Cdc8f98085c" };
+const TEMPLATES = {
+  logoPack: { deliverable: "Luna logo pack", rules: [{ id: "svg-logo", ext: "svg", min: 1 }, { id: "png-exports", ext: "png", min: 2, minWidth: 512, minHeight: 512 }] },
+  demoCards: { deliverable: "Three Luna demo cards, 1600x900 PNG", rules: [{ id: "cards-1600x900", ext: "png", min: 3, width: 1600, height: 900 }] }
+};
+const ABI = [
+  "function createAgreement((address provider,address payout,address arbitrator,address token,uint32 acceptancePeriod,uint32 arbitrationPeriod,uint16 disputeDefaultProviderBps,bytes32 termsHash) terms,(uint128 amount,uint64 deadline,bytes32 criteriaHash)[] milestones) returns (address)",
+  "event AgreementCreated(address indexed agreement,address indexed buyer,address indexed provider,address token,uint256 totalAmount,bytes32 termsHash)"
+];
+const $ = (id) => document.getElementById(id);
+const canon = (v) => Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
+const hashDoc = (d) => ethers.keccak256(ethers.toUtf8Bytes(JSON.stringify(canon(d))));
+const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+let sample = null, signer = null, me = null, plan = null, busy = false;
+
+function bubble(who, text) {
+  const d = document.createElement("div"); d.className = "m " + (who === "u" ? "u" : "a");
+  if (who !== "u") { const w = document.createElement("div"); w.className = "who"; w.textContent = "Luna agent"; d.appendChild(w); }
+  const t = document.createElement("div"); t.textContent = text; d.appendChild(t);
+  $("thread").appendChild(d); d.scrollIntoView({ block: "end", behavior: "smooth" }); return d;
+}
+
+/* ---------- planning: Claude when available, rules otherwise. Output is untrusted either way. ---------- */
+function ruleParse(t) {
+  const low = t.toLowerCase(), addr = (t.match(/0x[a-fA-F0-9]{40}/) || [])[0];
+  const provider = addr || (low.includes("tochi") ? CONTACTS.tochi : "");
+  const amt = (t.match(/(\d+(?:\.\d+)?)\s*(?:usd₮|usdt|usd|dollars?)/i) || t.match(/\$\s*(\d+(?:\.\d+)?)/) || [])[1];
+  const days = Number((t.match(/(\d+)\s*days?/i) || [])[1] || 3);
+  const logo = /logo/.test(low), cards = /card/.test(low), total = Number(amt || 0);
+  const ms = logo && cards
+    ? [{ title: "Logo pack", amount: +(total / 2).toFixed(2), dueDays: days, template: "logoPack" }, { title: "Demo cards", amount: +(total / 2).toFixed(2), dueDays: days + 1, template: "demoCards" }]
+    : [{ title: t.slice(0, 60), amount: total, dueDays: days, template: logo ? "logoPack" : cards ? "demoCards" : "none" }];
+  return { provider, milestones: ms, summary: "Parsed with simple rules (the AI model is not available in this view)." };
+}
+async function llmParse(t) {
+  const prompt = "You are Luna, a contracting agent. Convert the user's request into ONE JSON object and output only that JSON.\n" +
+    'Schema: {"provider": string (0x address or a contact name), "milestones": [{"title": string, "amount": number (USD₮), "dueDays": integer, "template": "logoPack"|"demoCards"|"none"}], "summary": string (one friendly sentence)}\n' +
+    "Known contacts: " + JSON.stringify(Object.keys(CONTACTS)) + ". Use template logoPack for a logo pack deliverable, demoCards for three 1600x900 demo cards, otherwise none. Split the total across milestones if the user gives one total. Never invent addresses. User request: " + t;
+  return await sample.json(prompt);
+}
+function validate(p) {
+  const checks = []; const ok = (c, m) => checks.push({ ok: !!c, m });
+  let provider = typeof p.provider === "string" ? (CONTACTS[p.provider.trim().toLowerCase()] || p.provider.trim()) : "";
+  ok(ethers.isAddress(provider), "Provider is a valid address" + (ethers.isAddress(provider) ? " (" + short(provider) + ")" : " (I couldn’t find one: give a 0x address or a saved contact)"));
+  if (ethers.isAddress(provider) && me) ok(provider.toLowerCase() !== me.toLowerCase(), "Provider is a different wallet from yours");
+  const ms = Array.isArray(p.milestones) ? p.milestones.slice(0, 5) : [];
+  ok(ms.length >= 1, "At least one milestone");
+  const clean = ms.map((m, i) => ({ title: String(m.title || "Milestone " + (i + 1)).slice(0, 60), amount: Number(m.amount), dueDays: Math.round(Number(m.dueDays)), template: TEMPLATES[m.template] ? m.template : "none" }));
+  clean.forEach((m, i) => { ok(m.amount > 0 && isFinite(m.amount), "Milestone " + (i + 1) + " has a positive amount"); ok(m.dueDays >= 1 && m.dueDays <= 14, "Milestone " + (i + 1) + " is due in 1-14 days"); });
+  const total = clean.reduce((s, m) => s + (m.amount || 0), 0);
+  ok(total >= 0.01 && total <= CAP, "Total " + total.toFixed(2) + " USD₮ is within the " + CAP + " USD₮ safety cap");
+  return { provider, milestones: clean, total, checks, valid: checks.every((c) => c.ok), summary: String(p.summary || "").slice(0, 200) };
+}
+function showPlan(v) {
+  plan = v;
+  const d = document.createElement("div"); d.className = "m a"; d.style.maxWidth = "100%"; d.style.width = "100%";
+  const card = document.createElement("div"); card.className = "card";
+  const h = document.createElement("div"); h.className = "row"; const t = document.createElement("b"); t.textContent = "Proposed agreement"; const tot = document.createElement("span"); tot.textContent = v.total.toFixed(2) + " USD₮"; h.append(t, tot); card.appendChild(h);
+  const ul = document.createElement("ul");
+  v.milestones.forEach((m, i) => { const li = document.createElement("li"); li.textContent = (i + 1) + ". " + m.title + " · " + m.amount + " USD₮ · due in " + m.dueDays + " days" + (m.template !== "none" ? " · objective checks: " + TEMPLATES[m.template].deliverable : ""); ul.appendChild(li); });
+  card.appendChild(ul);
+  const cl = document.createElement("ul"); v.checks.forEach((c) => { const li = document.createElement("li"); li.className = c.ok ? "ok" : "bad"; li.textContent = (c.ok ? "✓ " : "✗ ") + c.m; cl.appendChild(li); }); card.appendChild(cl);
+  const lab = document.createElement("label"); const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "route"; cb.checked = true; const sp = document.createElement("span"); sp.textContent = "Pay the provider in naira (cNGN): proceeds go to my wallet, and the Luna agent converts them on Textile FX and sends the cNGN on."; lab.append(cb, sp); card.appendChild(lab);
+  const b = document.createElement("button"); b.textContent = "Create agreement on Celo"; b.disabled = !v.valid; b.addEventListener("click", create); card.appendChild(b);
+  const n = document.createElement("div"); n.className = "sub"; n.style.margin = "8px 0 0"; n.textContent = "Funds are not locked yet. After the provider accepts, you fund the escrow in the Luna app."; card.appendChild(n);
+  d.appendChild(card); $("thread").appendChild(d); d.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+
+async function ask(text) {
+  if (busy || !text.trim()) return; busy = true; $("send").disabled = true;
+  bubble("u", text); const wait = bubble("a", "Drafting the contract…");
+  try {
+    let raw, via = "rules";
+    if (sample) { try { raw = await llmParse(text); via = "ai"; } catch (e) { raw = null; } }
+    if (!raw) raw = ruleParse(text);
+    const v = validate(raw);
+    wait.lastChild.textContent = (v.summary || "Here is what I understood.") + (via === "ai" ? "" : "\n(Rule-based reading: check the details carefully.)") + (v.valid ? "\nI checked it against my safety limits. Review and confirm:" : "\nSomething needs fixing before I can create this:");
+    showPlan(v);
+  } catch (e) { wait.lastChild.textContent = "Sorry, I couldn’t work that out. Try: who to hire, what for, the total in USD₮, and how many days."; }
+  busy = false; $("send").disabled = false;
+}
+
+async function connect() {
+  try {
+    if (!window.ethereum) { bubble("a", "No wallet found. Open this page in a browser with your wallet installed, then press Connect wallet."); return; }
+    const p = new ethers.BrowserProvider(window.ethereum); await p.send("eth_requestAccounts", []);
+    try { await p.send("wallet_switchEthereumChain", [{ chainId: "0xa4ec" }]); } catch (e) { if (e && (e.code === 4902 || (e.error && e.error.code === 4902))) await p.send("wallet_addEthereumChain", [{ chainId: "0xa4ec", chainName: "Celo", nativeCurrency: { name: "CELO", symbol: "CELO", decimals: 18 }, rpcUrls: ["https://forno.celo.org"], blockExplorerUrls: ["https://celoscan.io"] }]); else throw e; }
+    signer = await new ethers.BrowserProvider(window.ethereum).getSigner(); me = await signer.getAddress(); $("who").textContent = short(me);
+  } catch (e) { bubble("a", "Could not connect: " + (e.shortMessage || e.message || e)); }
+}
+
+async function create() {
+  try {
+    if (!signer) { await connect(); if (!signer) return; }
+    if (!plan.valid) return;
+    const v = validate({ provider: plan.provider, milestones: plan.milestones, summary: plan.summary }); if (!v.valid) { bubble("a", "A check failed after connecting your wallet (the provider can’t be your own wallet). Please adjust the request."); return; }
+    const route = $("route").checked, now = Math.floor(Date.now() / 1000);
+    const terms = { provider: v.provider, payout: route ? me : ethers.ZeroAddress, arbitrator: ethers.ZeroAddress, token: USDT, acceptancePeriod: 86400, arbitrationPeriod: 259200, disputeDefaultProviderBps: 5000,
+      termsHash: hashDoc({ project: v.milestones.map((m) => m.title).join(" + "), provider: v.provider, buyer: me, version: 1 }) };
+    const ms = v.milestones.map((m) => ({ amount: ethers.parseUnits(m.amount.toFixed(DEC), DEC), deadline: now + m.dueDays * 86400, criteriaHash: hashDoc(TEMPLATES[m.template] || { deliverable: m.title }) }));
+    const iface = new ethers.Interface(ABI);
+    bubble("a", "Confirm the transaction in your wallet…");
+    const tx = await signer.sendTransaction({ to: FACTORY, data: ethers.concat([iface.encodeFunctionData("createAgreement", [terms, ms]), SUFFIX]) });
+    bubble("a", "Creating the agreement on Celo…"); const rc = await tx.wait();
+    const ev = rc.logs.map((l) => { try { return iface.parseLog(l); } catch (e) { return null; } }).find((x) => x && x.name === "AgreementCreated");
+    const addr = ev ? ev.args.agreement : null;
+    const d = bubble("a", "Agreement created. " + (addr ? "Address:\n" + addr : "Check the transaction on CeloScan.") + "\n\nNext: send the address to the provider. They accept it on the provider page, then you fund the escrow in the Luna app.");
+    if (addr) { const links = document.createElement("div"); links.style.marginTop = "8px";
+      [["Open in the Luna app", "https://claude.ai/artifact/U73fMZ4sDRo3NURmU7icvi#" + addr], ["Provider page", "https://claude.ai/artifact/8MsetVDsSQSsf3Zw2vjJyp#" + addr], ["View transaction", "https://celoscan.io/tx/" + tx.hash]].forEach(([n, u], i) => { const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener"; a.textContent = n; if (i) links.append(" · "); links.appendChild(a); }); d.appendChild(links); }
+  } catch (e) { bubble("a", "Not created: " + (e.shortMessage || e.message || e)); }
+}
+
+["Hire Tochi to design a logo pack and 3 demo cards for 1.5 USD₮, due in 3 days", "Hire 0x… to write a landing page for 5 USDT in 4 days"].forEach((t) => {
+  const b = document.createElement("button"); b.className = "ghost chip"; b.textContent = t.length > 52 ? t.slice(0, 50) + "…" : t; b.addEventListener("click", () => { $("q").value = t; $("q").focus(); }); $("chips").appendChild(b);
+});
+$("send").addEventListener("click", () => { const t = $("q").value; $("q").value = ""; ask(t); });
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("send").click(); } });
+$("connect").addEventListener("click", connect);
+bubble("a", "Hi, I’m the Luna agent. Tell me who you want to hire, what for, the budget in USD₮ and the deadline. I’ll draft a milestone contract, check it against my safety rules, and create it on Celo when you confirm.");
+(async () => {
+  try { sample = window.claude ? await window.claude.use("sample") : null; } catch (e) { sample = null; }
+  $("dot").className = "dot" + (sample ? " on" : ""); $("mode").textContent = sample ? "AI agent: Claude (proposals are validated by code)" : "Rule-based mode (AI model not available in this view)";
+})();
+</script>
+</body>
+</html>

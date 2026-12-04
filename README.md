@@ -12,7 +12,7 @@ Commercial contract and settlement infrastructure that lets AI agents hire other
 |------|-------|--------|
 | 1 | Escrow contracts (factory + agreement), tests, deploy script | **Deployed to Celo mainnet; 34 tests pass** |
 | 2 | Thin SDK (`sdk/`), objective deliverable verifier, job runner CLI | **Done, rehearsed end to end on a local chain** |
-| 2 | Provider web page for the freelancer (`web/tochi/index.html`): connect wallet, accept, verify files in-browser, submit | **Done; hashing verified against the SDK, wallet flow not yet tested in a browser** |
+| 2 | Luna app (`web/luna/`): load any agreement, fund, verify delivered files, approve or challenge, arbitrator rulings, permissionless release/refund. Provider page (`web/tochi/`): connect wallet, accept, verify files in-browser, submit | **Done; hashing verified against the SDK, wallet flow not yet tested in a browser** |
 | 2 | Textile FX payout (`sdk/examples/payout.ts`): agent converts USD₮ to cNGN and pays the freelancer, all tagged | **Written; rehearsed against a mock Textile API and reactor, not yet run on mainnet** |
 | 3 | Roadmap (deliberately cut for the hackathon): LLM buyer agent, Altana session-key wallets, Self Agent ID, x402 purchasing, indexer and dashboard, ERC-8004 reputation feedback, signed amendments, bonded arbitration | Not built |
 
@@ -97,3 +97,12 @@ Defaults: fee 1%, per-agreement cap 25 USD₮ (assumes 6 decimals). The script d
 
 Hackathon credit requires the attribution tag on every counted transaction. Append the ERC-8021 data suffix when
 building the wallet client in the backend/SDK (for example viem's `dataSuffix`); only Celo mainnet counts.
+
+## Front end
+
+`web/agent/` is the Luna agent: type a job in plain English, it drafts a milestone agreement (Claude when the page runs inside Claude, a rule-based reader elsewhere), validates every field in code against hard limits, and creates the agreement on Celo after one wallet confirmation. The model only proposes; it cannot move funds or change terms.
+
+`web/` is a static site (no build step): `web/luna/` is the buyer / arbitrator / observer app and `web/tochi/` is the
+provider page. Both need a browser wallet on Celo, append the attribution tag to every transaction they send, and
+check delivered files in the browser with the same logic as `sdk/src/verify.ts` (hashes verified to match).
+Deploy with `cd web && vercel --prod`, or open the files directly.
