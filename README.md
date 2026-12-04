@@ -100,6 +100,8 @@ building the wallet client in the backend/SDK (for example viem's `dataSuffix`);
 
 ## Front end
 
+**`web/hub/` is Luna Hub**, the main app: sidebar shell with Home, Post a Job (the Luna agent), My Jobs (read from onchain events), job pages with buyer / arbitrator / public actions and in-browser file verification, a Verification tool, and the agent's ERC-8004 identity. The older single-purpose pages in `web/luna/` and `web/agent/` are superseded by it. `web/tochi/` remains the provider page.
+
 `web/agent/` is the Luna agent: type a job in plain English, it drafts a milestone agreement (Claude when the page runs inside Claude, a rule-based reader elsewhere), validates every field in code against hard limits, and creates the agreement on Celo after one wallet confirmation. The model only proposes; it cannot move funds or change terms.
 
 `web/` is a static site (no build step): `web/luna/` is the buyer / arbitrator / observer app and `web/tochi/` is the
