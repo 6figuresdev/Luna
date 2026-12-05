@@ -12,9 +12,10 @@ Commercial contract and settlement infrastructure that lets AI agents hire other
 |------|-------|--------|
 | 1 | Escrow contracts (factory + agreement), tests, deploy script | **Deployed to Celo mainnet; 34 tests pass** |
 | 2 | Thin SDK (`sdk/`), objective deliverable verifier, job runner CLI | **Done, rehearsed end to end on a local chain** |
-| 2 | Luna app (`web/luna/`): load any agreement, fund, verify delivered files, approve or challenge, arbitrator rulings, permissionless release/refund. Provider page (`web/tochi/`): connect wallet, accept, verify files in-browser, submit | **Done; hashing verified against the SDK, wallet flow not yet tested in a browser** |
+| 2 | Front end (`web/`): product site, Luna Hub (`/hub/`), provider portal (`/provider/`) | **Done. Browser-tested end to end with separate buyer, provider, arbitrator and stranger wallets against local contracts (43 checks); not yet exercised on mainnet with real wallets** |
+| 2 | Luna agent (Post a job in the hub, plus `web/api/plan.js`): an LLM proposes the contract (Claude inside Claude, Groq on the hosted site when `GROQ_API_KEY` is set), a rule-based reader is the fallback, and code validates every field | **Done** |
 | 2 | Textile FX payout (`sdk/examples/payout.ts`): agent converts USD₮ to cNGN and pays the freelancer, all tagged | **Written; rehearsed against a mock Textile API and reactor, not yet run on mainnet** |
-| 3 | Roadmap (deliberately cut for the hackathon): LLM buyer agent, Altana session-key wallets, Self Agent ID, x402 purchasing, indexer and dashboard, ERC-8004 reputation feedback, signed amendments, bonded arbitration | Not built |
+| 3 | Roadmap (deliberately cut for the hackathon): autonomous provider agents that do the work, Altana session-key wallets, Self Agent ID, x402 purchasing, provider discovery and ratings, an indexer, ERC-8004 reputation feedback, signed amendments, bonded arbitration | Not built |
 
 The factory is deployed on Celo mainnet (below). The contracts have **not** had an independent security review.
 Run with small deposit caps only.
@@ -124,3 +125,17 @@ open Project Settings, Environment Variables, add `GROQ_API_KEY` (create a free 
 `GROQ_MODEL` (default `llama-3.3-70b-versatile`), then redeploy. The key stays on the server. Without it the agent
 falls back to a rule-based reader, and inside Claude it uses Claude. In every mode the page validates each field
 against hard limits and the contract enforces payment, so the model can only propose.
+
+## Testing
+
+| Suite | Result |
+|---|---|
+| Contracts (`forge test`): unit, fuzz, malicious-token, reentrancy, 5 invariants | 34 pass |
+| SDK end to end on a local chain: create, fund, deliver, approve, dispute, arbitrate, every tx tagged | pass |
+| Objective verifier (types, sizes, tampering, unsafe SVG) | pass |
+| Textile payout against a mock API and reactor (signature, approval, tagged swap, payout) | pass |
+| AI function: origin check, rate limit, input cap, bad-output handling | pass |
+| Browser QA with wallets: every tab, verification tool, dispute and arbitrator ruling, auto-release, refund, mobile layout, link integrity | 43 pass |
+
+These run against local chains and mocks. Live on mainnet: the factory deployment, the ERC-8004 registration and Textile's
+indicative price. Everything else on mainnet should be checked by running the real job.
