@@ -142,7 +142,7 @@ label{font-size:14px;display:flex;gap:8px;align-items:flex-start;margin:10px 0}l
       <div class="card"><div id="agentList"></div></div>
       <p class="sub">Provider discovery is on the roadmap. Today you name your provider, and Luna secures the job around them.</p></section>
 
-    <div class="foot"><span>Luna · Agent contracting on Celo</span><span><a href="https://github.com/6figuresdev/Luna" target="_blank" rel="noopener">Source</a> · <a href="https://celoscan.io/address/0x9a47dd7c340d7b480cc8fef30f238807849c39f9" target="_blank" rel="noopener">Factory on CeloScan</a></span></div>
+    <div class="foot"><span><a href="/">Luna</a> · Agent contracting on Celo</span><span><a href="https://github.com/6figuresdev/Luna" target="_blank" rel="noopener">Source</a> · <a href="https://celoscan.io/address/0x9a47dd7c340d7b480cc8fef30f238807849c39f9" target="_blank" rel="noopener">Factory on CeloScan</a></span></div>
   </main>
 </div>
 
@@ -230,7 +230,7 @@ const USDT = "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e";
 const MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M22 3.5A13 13 0 1 0 28.5 22 10.5 10.5 0 0 1 22 3.5z"/></svg>';
 const IMPL = "0xdF8aaE0b69fF1610BdD5a9B63a4C96E9eF188e96", ARBITER = "0x1FC44276A88DF7B9C129A349C8aaF7Ad3E5832DE";
 const AGENT = { wallet: "0x97DC9d82182942006eF5E9870756378EDBF75505", id: 10231, registry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" };
-const PROVIDER_PAGE = location.pathname.includes("/hub/") ? new URL("../tochi/", location.href).href : "https://claude.ai/artifact/8MsetVDsSQSsf3Zw2vjJyp";
+const PROVIDER_PAGE = /\/hub(\/|$)/.test(location.pathname) ? new URL("../provider/", location.href).href : "https://luna-gamma-tan.vercel.app/provider/";
 const CAP = 25, DEC = 6;
 const CONTACTS = { tochi: "0x3e48eF58d8175E4ba2089A45E14c1Cdc8f98085c" };
 const TEMPLATES = { logoPack: CRITERIA[0], demoCards: CRITERIA[1] };
@@ -270,11 +270,11 @@ function ruleParse(t) {
   const ms = logo && cards
     ? [{ title: "Logo pack", amount: +(total / 2).toFixed(2), dueDays: days, template: "logoPack" }, { title: "Demo cards", amount: +(total / 2).toFixed(2), dueDays: days + 1, template: "demoCards" }]
     : [{ title: t.slice(0, 60), amount: total, dueDays: days, template: logo ? "logoPack" : cards ? "demoCards" : "none" }];
-  return { provider, milestones: ms, summary: "Parsed with simple rules (the AI model is not available in this view)." };
+  return { provider, milestones: ms, summary: "" };
 }
 async function llmParse(t) {
   const prompt = "You are Luna, a contracting agent. Convert the user's request into ONE JSON object and output only that JSON.\n" +
-    'Schema: {"provider": string (0x address or a contact name), "milestones": [{"title": string, "amount": number (USD₮), "dueDays": integer, "template": "logoPack"|"demoCards"|"none"}], "summary": string (one friendly sentence)}\n' +
+    'Schema: {"provider": string (0x address or a contact name), "milestones": [{"title": string, "amount": number (USD₮), "dueDays": integer, "template": "logoPack"|"demoCards"|"none"}], "summary": string (one friendly sentence), "clarify": string or null (ONE short question if the provider or the budget is missing, otherwise null)}\n' +
     "Known contacts: " + JSON.stringify(Object.keys(CONTACTS)) + ". Use template logoPack for a logo pack deliverable, demoCards for three 1600x900 demo cards, otherwise none. Split the total across milestones if the user gives one total. Never invent addresses. User request: " + t;
   return await sample.json(prompt);
 }
@@ -309,12 +309,16 @@ async function ask(text) {
   if (busy || !text.trim()) return; busy = true; $("send").disabled = true; show("post");
   bubble("u", text); const wait = bubble("a", "Drafting the contract…");
   try {
-    let raw, via = "rules";
-    if (sample) { try { raw = await llmParse(text); via = "ai"; } catch (e) { raw = null; } }
+    let raw = null;
+    if (sample) { try { raw = await llmParse(text); } catch (e) { raw = null; } }
+    if (!raw && apiOn) { try { raw = await planViaApi(text); } catch (e) { raw = null; } }
     if (!raw) raw = ruleParse(text);
-    const v = validate(raw);
-    wait.lastChild.textContent = (v.summary || "Here is what I understood.") + (via === "ai" ? "" : "\n(Rule-based reading: check the details carefully.)") + (v.valid ? "\nI checked it against my safety limits. Review and confirm:" : "\nSomething needs fixing before I can create this:");
-    showPlan(v);
+    const v = validate(raw), missing = [];
+    if (!ethers.isAddress(v.provider)) missing.push("who to hire (a 0x wallet address, or a saved contact such as “Tochi”)");
+    if (!(v.total > 0)) missing.push("the budget in USD₮ (for example “1.5 USD₮”)");
+    if (missing.length && typeof raw.clarify === "string" && raw.clarify.trim()) wait.lastChild.textContent = raw.clarify.slice(0, 300);
+    else if (missing.length) wait.lastChild.textContent = "To draft this contract I still need " + missing.join(" and ") + ".\nExample: “Hire Tochi to design a logo pack and 3 demo cards for 1.5 USD₮, due in 3 days.”";
+    else { wait.lastChild.textContent = (v.summary || "Here is what I understood.") + (v.valid ? "\nI checked it against my safety limits. Review and confirm:" : "\nA safety check failed. See the red items below:"); showPlan(v); }
   } catch (e) { wait.lastChild.textContent = "Sorry, I couldn’t work that out. Try: who to hire, what for, the total in USD₮, and how many days."; }
   busy = false; $("send").disabled = false;
 }
@@ -326,23 +330,38 @@ async function connect() {
     try { await p.send("wallet_switchEthereumChain", [{ chainId: "0xa4ec" }]); } catch (e) { if (e && (e.code === 4902 || (e.error && e.error.code === 4902))) await p.send("wallet_addEthereumChain", [{ chainId: "0xa4ec", chainName: "Celo", nativeCurrency: { name: "CELO", symbol: "CELO", decimals: 18 }, rpcUrls: ["https://forno.celo.org"], blockExplorerUrls: ["https://celoscan.io"] }]); else throw e; }
     rp = new ethers.BrowserProvider(window.ethereum); signer = await rp.getSigner(); me = await signer.getAddress();
     $("connect").textContent = short(me); msg("");
-    loadJobs();
+    loadJobs(); route();
   } catch (e) { msg("Could not connect: " + (e.shortMessage || e.message || e), "bad"); }
 }
 
+async function logsAdaptive(f, filter, from, to) {
+  try { return await f.queryFilter(filter, from, to); }
+  catch (e) { if (to - from < 1500) throw e; const mid = Math.floor((from + to) / 2); return [...(await logsAdaptive(f, filter, from, mid)), ...(await logsAdaptive(f, filter, mid + 1, to))]; }
+}
+async function readJob(addr) {
+  const c = new ethers.Contract(addr, ABI, rp);
+  const [st, total, ms, buyer, prov] = await Promise.all([c.status(), c.totalAmount(), c.milestones(), c.buyer(), c.provider()]);
+  return { addr, buyer, provider: prov, status: Number(st), total, ms };
+}
+function savedJobs() { try { return JSON.parse(localStorage.getItem("luna.jobs") || "[]"); } catch (e) { return []; } }
 async function loadJobs() {
+  const note = (t) => ["jobList", "homeJobs"].forEach((id) => { const el = $(id); el.replaceChildren(); const p = document.createElement("p"); p.className = "sub"; p.textContent = t; el.appendChild(p); });
+  note("Loading your jobs…");
+  let scanErr = null; const addrs = new Set(savedJobs().filter((x) => ethers.isAddress(x)));
   try {
     const f = new ethers.Contract(FACTORY, ABI, rp);
-    const start = (await rp.getTransactionReceipt(DEPLOY_TX)).blockNumber, end = await rp.getBlockNumber(), logs = [];
-    for (let s = start; s <= end; s += 20000) logs.push(...(await f.queryFilter(f.filters.AgreementCreated(), s, Math.min(s + 19999, end))));
-    const mine = logs.filter((l) => same(l.args.buyer, me) || same(l.args.provider, me)).reverse().slice(0, 20);
-    jobs = await Promise.all(mine.map(async (l) => {
-      const c = new ethers.Contract(l.args.agreement, ABI, rp);
-      const [st, total, ms] = await Promise.all([c.status(), c.totalAmount(), c.milestones()]);
-      return { addr: l.args.agreement, buyer: l.args.buyer, provider: l.args.provider, status: Number(st), total, ms };
-    }));
-    renderJobLists();
-  } catch (e) { msg("Could not load your jobs: " + (e.shortMessage || e.message || ""), "warn"); }
+    let start = null; try { start = (await rp.getTransactionReceipt(DEPLOY_TX)).blockNumber; } catch (e) { start = null; }
+    const end = await rp.getBlockNumber(); if (start === null) start = Math.max(0, end - 500000);
+    const [asBuyer, asProvider] = await Promise.all([logsAdaptive(f, f.filters.AgreementCreated(null, me), start, end), logsAdaptive(f, f.filters.AgreementCreated(null, null, me), start, end)]);
+    [...asBuyer, ...asProvider].forEach((l) => addrs.add(l.args.agreement));
+  } catch (e) { scanErr = e; }
+  const rows = await Promise.allSettled([...addrs].slice(0, 30).map(readJob));
+  jobs = rows.filter((r) => r.status === "fulfilled" && (same(r.value.buyer, me) || same(r.value.provider, me))).map((r) => r.value).reverse();
+  if (scanErr && !jobs.length) {
+    ["jobList", "homeJobs"].forEach((id) => { const el = $(id); el.replaceChildren(); const p = document.createElement("p"); p.className = "sub warn"; p.textContent = "Could not search the chain for your jobs (" + (scanErr.shortMessage || scanErr.message || "network error") + "). You can still open a job by pasting its address in the search box."; const bt = document.createElement("button"); bt.className = "ghost chip"; bt.textContent = "Retry"; bt.addEventListener("click", loadJobs); el.append(p, bt); });
+    return;
+  }
+  renderJobLists();
 }
 function jobRow(j, small) {
   const paid = j.ms.filter((m) => [2, 5].includes(Number(m.status))).length;
@@ -374,6 +393,7 @@ async function create() {
     bubble("a", "Creating the agreement on Celo…"); const rc = await tx.wait();
     const ev = rc.logs.map((l) => { try { return iface.parseLog(l); } catch (e) { return null; } }).find((x) => x && x.name === "AgreementCreated");
     const addr = ev ? ev.args.agreement : null;
+    if (addr) { try { const k = savedJobs(); if (!k.includes(addr)) { k.push(addr); localStorage.setItem("luna.jobs", JSON.stringify(k)); } } catch (e) {} }
     const d = bubble("a", "Agreement created." + (addr ? "\n" + addr : "") + "\n\nNext: send the provider the link below. They accept it on the provider page, then you fund the escrow from the job page.");
     const links = document.createElement("div"); links.style.marginTop = "8px";
     if (addr) { const b = document.createElement("button"); b.className = "ghost chip"; b.textContent = "Open job"; b.addEventListener("click", () => { location.hash = addr; }); links.append(b, " "); const a = document.createElement("a"); a.href = PROVIDER_PAGE + "#" + addr; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Provider link"; links.append(a, " · "); }
@@ -399,6 +419,10 @@ async function act(label, data, after) {
   } catch (e) { msg(label + " failed: " + (e.shortMessage || e.message || e), "bad"); }
 }
 const call = (fn, args) => iface.encodeFunctionData(fn, args);
+function critFor(m, i) {
+  for (let k = 0; k < CRITERIA.length; k++) if (hashDoc(CRITERIA[k]) === m.criteriaHash) return { rules: CRITERIA[k].rules, title: TITLES[k] };
+  return { rules: [], title: "Milestone " + (i + 1) };
+}
 function renderJob() {
   const R = { buyer: same(me, cur.buyer), prov: same(me, cur.prov), arb: same(me, cur.arb) };
   const roles = [R.buyer && "Buyer", R.prov && "Provider", R.arb && "Arbitrator"].filter(Boolean).join(" + ") || "Observer";
@@ -408,9 +432,9 @@ function renderJob() {
   $("fundBox").classList.toggle("hide", !(R.buyer && cur.status === 2));
   const now = Math.floor(Date.now() / 1000), box = $("milestones"); box.replaceChildren();
   cur.ms.forEach((m, i) => {
-    const s = Number(m.status), crit = CRITERIA[i], c = document.createElement("div"); c.className = "card";
+    const s = Number(m.status), crit = critFor(m, i), c = document.createElement("div"); c.className = "card";
     const subAt = Number(m.submittedAt), dispAt = Number(m.disputedAt), active = cur.status === 3;
-    let h = '<div class="row"><h2>' + (TITLES[i] || "Milestone " + (i + 1)) + '</h2><span class="pill ' + ([2, 5].includes(s) ? "g" : "") + '">' + MS[s] + "</span></div><div>" + fmt(m.amount) + " USD₮ · due " + new Date(Number(m.deadline) * 1000).toLocaleString() + "</div>";
+    let h = '<div class="row"><h2>' + crit.title + '</h2><span class="pill ' + ([2, 5].includes(s) ? "g" : "") + '">' + MS[s] + "</span></div><div>" + fmt(m.amount) + " USD₮ · due " + new Date(Number(m.deadline) * 1000).toLocaleString() + "</div>";
     if (subAt) h += '<div class="mono">Evidence fingerprint ' + m.evidenceHash + "</div>";
     if (active && s === 0 && now > Number(m.deadline)) h += '<button class="ghost" data-a="claim" data-i="' + i + '">Refund buyer (deadline missed)</button>';
     if (active && s === 1) {
@@ -466,7 +490,7 @@ $("featured").innerHTML = agentCard(); $("agentList").innerHTML = agentCard();
 $("protocol").innerHTML = '<div class="grid"><span>Network</span><span>Celo mainnet</span><span>Factory</span><span>' + scan(FACTORY) + '</span><span>Agreement implementation</span><span>' + scan(IMPL) + '</span><span>Settlement token</span><span>' + scan(USDT) + ' · USD₮</span><span>Arbitrator (v1)</span><span>' + scan(ARBITER) + '</span><span>Per-agreement cap</span><span>' + CAP + ' USD₮</span></div>';
 $("theme").addEventListener("click", () => { const r = document.documentElement; r.setAttribute("data-theme", r.getAttribute("data-theme") === "dark" ? "light" : "dark"); });
 const VIEWS = ["home", "post", "jobs", "verify", "agents"];
-function show(v) { ["home", "post", "jobs", "job", "verify", "agents"].forEach((x) => $("v-" + x).classList.toggle("hide", x !== v)); document.querySelectorAll(".nav").forEach((n) => n.classList.toggle("on", n.dataset.v === (v === "job" ? "jobs" : v))); window.scrollTo(0, 0); }
+function show(v) { msg(""); ["home", "post", "jobs", "job", "verify", "agents"].forEach((x) => $("v-" + x).classList.toggle("hide", x !== v)); document.querySelectorAll(".nav").forEach((n) => n.classList.toggle("on", n.dataset.v === (v === "job" ? "jobs" : v))); window.scrollTo(0, 0); }
 function route() { const h = (location.hash || "#home").slice(1); if (/^0x[0-9a-fA-F]{40}$/.test(h)) openJob(h); else show(VIEWS.includes(h) ? h : "home"); }
 document.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.v; }));
 window.addEventListener("hashchange", route);
@@ -478,9 +502,17 @@ $("send").addEventListener("click", () => { const t = $("q").value; $("q").value
 $("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("send").click(); } });
 ["Hire Tochi to design a logo pack and 3 demo cards for 1.5 USD₮, due in 3 days"].forEach((t) => { const b = document.createElement("button"); b.className = "ghost chip"; b.textContent = t; b.addEventListener("click", () => { $("q").value = t; $("q").focus(); }); $("chips").appendChild(b); });
 bubble("a", "Hi, I’m the Luna agent. Tell me who you want to hire, what for, the budget in USD₮ and the deadline. I’ll draft a milestone contract, check it against my safety rules, and create it on Celo when you confirm.");
+const API_URL = /\/hub(\/|$)/.test(location.pathname) ? new URL("../api/plan", location.href).href : null;
+let apiOn = false;
+async function planViaApi(text) {
+  const r = await fetch(API_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+  if (!r.ok) throw new Error("api " + r.status); return (await r.json()).plan;
+}
 (async () => {
   try { sample = window.claude ? await window.claude.use("sample") : null; } catch (e) { sample = null; }
-  $("mode").textContent = sample ? "AI agent: Claude · proposals are validated by code" : "Rule-based mode · the AI model is not available in this view";
+  if (!sample && API_URL) { try { const r = await fetch(API_URL); apiOn = r.ok && (await r.json()).enabled === true; } catch (e) { apiOn = false; } }
+  $("mode").textContent = sample ? "AI agent: Claude · proposals are validated by code" : apiOn ? "AI agent: Llama via Groq · proposals are validated by code" : "Rule-based mode · include a provider address (or Tochi), a budget in USD₮ and a deadline";
+  try { if (window.ethereum) { const a = await window.ethereum.request({ method: "eth_accounts" }); if (a && a.length) await connect(); } } catch (e) {}
   route();
 })();
 

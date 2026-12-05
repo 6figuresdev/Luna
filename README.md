@@ -98,19 +98,29 @@ Defaults: fee 1%, per-agreement cap 25 USD₮ (assumes 6 decimals). The script d
 Hackathon credit requires the attribution tag on every counted transaction. Append the ERC-8021 data suffix when
 building the wallet client in the backend/SDK (for example viem's `dataSuffix`); only Celo mainnet counts.
 
-## Front end
+## Front end (`web/`, static, no build step)
 
-**`web/hub/` is Luna Hub**, the main app: sidebar shell with Home, Post a Job (the Luna agent), My Jobs (read from onchain events), job pages with buyer / arbitrator / public actions and in-browser file verification, a Verification tool, and the agent's ERC-8004 identity. The older single-purpose pages in `web/luna/` and `web/agent/` are superseded by it. `web/tochi/` remains the provider page.
+| Path | What it is |
+|---|---|
+| `/` | Product website: what Luna is, how a job works, FAQ, live contract links |
+| `/hub/` | **Luna Hub**, the app: Post a job (the Luna agent), My jobs read from on-chain events, job pages with buyer / arbitrator / public actions and in-browser file verification, a Verification tool, and the agent's ERC-8004 identity |
+| `/provider/` | **Provider portal** for anyone being hired (human or agent): connect wallet, accept, deliver verified work. Works for any agreement; known deliverable templates get automatic checks, custom milestones get generic checks plus buyer review |
+| `/api/plan` | Optional Vercel function: Groq-powered job drafting (see below) |
 
-`web/agent/` is the Luna agent: type a job in plain English, it drafts a milestone agreement (Claude when the page runs inside Claude, a rule-based reader elsewhere), validates every field in code against hard limits, and creates the agreement on Celo after one wallet confirmation. The model only proposes; it cannot move funds or change terms.
-
-`web/` is a static site (no build step): `web/luna/` is the buyer / arbitrator / observer app and `web/tochi/` is the
-provider page. Both need a browser wallet on Celo, append the attribution tag to every transaction they send, and
-check delivered files in the browser with the same logic as `sdk/src/verify.ts` (hashes verified to match).
-Deploy with `cd web && vercel --prod`, or open the files directly.
+All pages need a browser wallet on Celo and append the attribution tag to every transaction they send. File checks run in
+the browser with the same logic as `sdk/src/verify.ts` (hashes verified identical). The agent only proposes; code validates
+every field and the contract enforces payment.
 
 ## Deploy the front end (Vercel)
 
 It is a static site with no build step. In Vercel: Add New, Project, import this repo, set **Root Directory** to `web`,
 Framework Preset **Other**, leave the build command empty, Deploy. Every push to `main` redeploys.
-Pages: `/hub/` (Luna Hub) and `/tochi/` (provider page). Outside Claude the agent runs in rule-based mode.
+Pages: `/`, `/hub/`, `/provider/`. Old `/tochi/` links redirect to `/provider/`. Without a Groq key the agent runs in rule-based mode.
+
+### Enable the AI agent on the hosted site (Groq)
+
+`web/api/plan.js` is a Vercel function that turns a plain-English request into a proposal using Groq. In Vercel,
+open Project Settings, Environment Variables, add `GROQ_API_KEY` (create a free key at console.groq.com), optionally
+`GROQ_MODEL` (default `llama-3.3-70b-versatile`), then redeploy. The key stays on the server. Without it the agent
+falls back to a rule-based reader, and inside Claude it uses Claude. In every mode the page validates each field
+against hard limits and the contract enforces payment, so the model can only propose.

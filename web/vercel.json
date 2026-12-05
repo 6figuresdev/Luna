@@ -1,6 +1,8 @@
 {
   "cleanUrls": true,
-  "trailingSlash": true,
+  "redirects": [
+    { "source": "/app", "destination": "/hub", "permanent": false }
+  ],
   "headers": [
     { "source": "/(.*)", "headers": [
       { "key": "X-Content-Type-Options", "value": "nosniff" },
