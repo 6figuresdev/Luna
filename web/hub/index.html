@@ -240,7 +240,7 @@ const ABI = [
   "function status() view returns (uint8)","function buyer() view returns (address)","function provider() view returns (address)","function payout() view returns (address)","function arbitrator() view returns (address)","function token() view returns (address)",
   "function totalAmount() view returns (uint128)","function outstanding() view returns (uint128)","function feeBps() view returns (uint16)","function acceptancePeriod() view returns (uint32)","function arbitrationPeriod() view returns (uint32)",
   "function milestones() view returns (tuple(uint128 amount,uint64 deadline,bytes32 criteriaHash,bytes32 evidenceHash,uint64 submittedAt,uint64 disputedAt,uint8 status)[])",
-  "function fund()","function approve(uint256 index)","function challenge(uint256 index, bytes32 reasonHash, string reasonURI)","function resolveDispute(uint256 index, uint128 providerAmount)",
+  "function fund()","function withdrawProposal()","function approve(uint256 index)","function challenge(uint256 index, bytes32 reasonHash, string reasonURI)","function resolveDispute(uint256 index, uint128 providerAmount)",
   "function autoRelease(uint256 index)","function claimExpired(uint256 index)","function resolveExpired(uint256 index)"
 ];
 const ERC20 = ["function decimals() view returns (uint8)","function symbol() view returns (string)","function allowance(address,address) view returns (uint256)","function approve(address,uint256) returns (bool)"];
@@ -429,6 +429,10 @@ function renderJob() {
   $("summary").innerHTML = '<div class="row"><h2>Agreement</h2><span><span class="pill b">' + roles + '</span> <span class="pill">' + AG[cur.status] + "</span></span></div>" +
     '<div class="grid"><span>Budget</span><span>' + fmt(cur.total) + " USD₮</span><span>In escrow</span><span>" + fmt(cur.outstanding) + " USD₮</span><span>Buyer</span><span>" + scan(cur.buyer) + "</span><span>Provider</span><span>" + scan(cur.prov) + "</span><span>Payout to</span><span>" + scan(cur.payout) + "</span><span>Arbitrator</span><span>" + scan(cur.arb) + "</span><span>Review window</span><span>" + Math.round(cur.accP / 3600) + " h</span><span>Protocol fee</span><span>" + cur.feeBps / 100 + "%</span></div>" +
     '<div class="mono" style="margin:6px 0">' + curAddr + "</div>" + (R.prov && cur.status <= 2 ? '<a href="' + PROVIDER_PAGE + "#" + curAddr + '" target="_blank" rel="noopener">Open the provider page to accept and submit work →</a>' : "");
+  if (R.buyer && (cur.status === 1 || cur.status === 2)) {
+    const wb = document.createElement("button"); wb.className = "ghost chip"; wb.style.marginTop = "10px"; wb.textContent = "Withdraw this proposal (nothing is funded yet)";
+    wb.addEventListener("click", () => act("Withdraw", call("withdrawProposal", []))); $("summary").appendChild(wb);
+  }
   $("fundBox").classList.toggle("hide", !(R.buyer && cur.status === 2));
   const now = Math.floor(Date.now() / 1000), box = $("milestones"); box.replaceChildren();
   cur.ms.forEach((m, i) => {
